@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GEOMETRY RUSH</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial,sans-serif}
+#game{position:relative;width:100vw;height:100vh;overflow:hidden;background:linear-gradient(#38bdf8 0 67%,#86efac 67% 100%);touch-action:none}
+#menu{position:absolute;inset:0;z-index:100;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:linear-gradient(135deg,#0f172a,#1e3a8a,#2563eb);color:white}
+#menu h1{margin:0;font-size:clamp(42px,9vw,90px);font-weight:900;letter-spacing:5px;text-shadow:5px 5px 0 #111827,0 0 25px #38bdf8}
+#menu p{margin:10px 0 30px;opacity:.85}
+button{cursor:pointer}
+#playButton,#restartButton{padding:14px 30px;border:3px solid white;border-radius:12px;background:#22c55e;color:white;font-size:18px;font-weight:bold;box-shadow:0 5px 0 #166534}
+#playButton:active,#restartButton:active{transform:translateY(4px);box-shadow:0 1px 0 #166534}
+#world{position:absolute;width:5000px;height:100%;left:0;top:0}
+#player{position:absolute;width:45px;height:45px;left:100px;bottom:50px;background:#22c55e;border:4px solid #14532d;border-radius:7px;z-index:10;box-shadow:0 4px 0 #166534}
+#player.jumping{transform:rotate(-12deg)}
+.ground{position:absolute;left:0;bottom:0;width:5000px;height:50px;background:#15803d;border-top:6px solid #22c55e;z-index:5}
+.obstacle{position:absolute;bottom:50px;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-bottom:28px solid #ef4444;z-index:7;filter:drop-shadow(0 3px 0 #991b1b)}
+.obstacle.tall{border-left-width:17px;border-right-width:17px;border-bottom-width:35px}
+#finish{position:absolute;left:4650px;bottom:50px;font-size:65px}
+#hud{position:absolute;top:15px;left:18px;z-index:30;color:white;font-size:18px;font-weight:bold;text-shadow:2px 2px 3px #000;pointer-events:none}
+#gameOver{position:absolute;inset:0;z-index:80;display:none;justify-content:center;align-items:center;flex-direction:column;background:rgba(0,0,0,.85);color:white;text-align:center}
+#gameOver h2{font-size:45px}
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="menu">
+    <h1>GEOMETRY RUSH</h1>
+    <p>TAP THE SCREEN TO JUMP</p>
+    <button id="playButton">PLAY GAME</button>
+  </div>
+
+  <div id="hud">🏁 Jarak: 0m</div>
+
+  <div id="world">
+    <div id="player"></div>
+
+    <div class="obstacle" style="left:500px"></div>
+    <div class="obstacle" style="left:800px"></div>
+    <div class="obstacle tall" style="left:1100px"></div>
+    <div class="obstacle" style="left:1400px"></div>
+    <div class="obstacle" style="left:1700px"></div>
+    <div class="obstacle tall" style="left:2000px"></div>
+    <div class="obstacle" style="left:2350px"></div>
+    <div class="obstacle" style="left:2700px"></div>
+    <div class="obstacle tall" style="left:3050px"></div>
+    <div class="obstacle" style="left:3400px"></div>
+    <div class="obstacle" style="left:3750px"></div>
+    <div class="obstacle tall" style="left:4100px"></div>
+
+    <div id="finish">🏁</div>
+    <div class="ground"></div>
+  </div>
+
+  <div id="gameOver">
+    <h2>💥 GAME OVER</h2>
+    <p>Kamu menabrak rintangan!</p>
+    <button id="restartButton">🔄 PLAY AGAIN</button>
+  </div>
+</div>
+
+<script>
+const game=document.getElementById("game");
+const menu=document.getElementById("menu");
+const playButton=document.getElementById("playButton");
+const player=document.getElementById("player");
+const world=document.getElementById("world");
+const gameOver=document.getElementById("gameOver");
+const restartButton=document.getElementById("restartButton");
+const hud=document.getElementById("hud");
+const obstacles=document.querySelectorAll(".obstacle");
+
+let playerX=100,playerY=0,velocityY=0,jumping=false;
+let running=false,ended=false,speed=4,animation;
+const gravity=.7,jumpPower=-14;
+
+function jump(){
+  if(!running||ended||jumping)return;
+  velocityY=jumpPower;
+  jumping=true;
+  player.classList.add("jumping");
+}
+
+playButton.onclick=e=>{
+  e.stopPropagation();
+  menu.style.display="none";
+  running=true; ended=false;
+  gameLoop();
+};
+
+game.addEventListener("pointerdown",e=>{
+  if(e.target===playButton||e.target===restartButton)return;
+  jump();
+});
+
+document.addEventListener("keydown",e=>{
+  if(e.code==="Space"||e.code==="ArrowUp"){
+    e.preventDefault();
+    jump();
+  }
+});
+
+function gameLoop(){
+  if(!running||ended)return;
+
+  playerX+=speed;
+  velocityY+=gravity;
+  playerY+=velocityY;
+
+  if(playerY>=0){
+    playerY=0;
+    velocityY=0;
+    jumping=false;
+    player.classList.remove("jumping");
+  }
+
+  player.style.left=playerX+"px";
+  player.style.bottom=(50-playerY)+"px";
+
+  const playerRect=player.getBoundingClientRect();
+
+  for(const obstacle of obstacles){
+    const r=obstacle.getBoundingClientRect();
+
+    if(playerRect.right>r.left &&
+       playerRect.left<r.right &&
+       playerRect.bottom>r.top &&
+       playerRect.top<r.bottom){
+      endGame();
+      return;
+    }
+  }
+
+  hud.textContent="🏁 Jarak: "+Math.floor(playerX/10)+"m";
+
+  if(playerX>1500)speed=4.5;
+  if(playerX>3000)speed=5;
+
+  if(playerX>=4550){
+    winGame();
+    return;
+  }
+
+  let camera=playerX-200;
+  camera=Math.max(0,Math.min(camera,4100));
+  world.style.transform=`translate3d(${-camera}px,0,0)`;
+
+  animation=requestAnimationFrame(gameLoop);
+}
+
+function endGame(){
+  ended=true; running=false;
+  cancelAnimationFrame(animation);
+  gameOver.querySelector("h2").textContent="💥 GAME OVER";
+  gameOver.querySelector("p").textContent="Kamu menabrak rintangan!";
+  gameOver.style.display="flex";
+}
+
+function winGame(){
+  ended=true; running=false;
+  cancelAnimationFrame(animation);
+  gameOver.querySelector("h2").textContent="🏆 YOU WIN!";
+  gameOver.querySelector("p").textContent="Kamu berhasil mencapai finish!";
+  gameOver.style.display="flex";
+}
+
+restartButton.onclick=e=>{
+  e.stopPropagation();
+  cancelAnimationFrame(animation);
+
+  playerX=100;playerY=0;velocityY=0;
+  jumping=false;speed=4;
+  ended=false;running=true;
+
+  player.style.left="100px";
+  player.style.bottom="50px";
+  player.classList.remove("jumping");
+  world.style.transform="translate3d(0,0,0)";
+  hud.textContent="🏁 Jarak: 0m";
+
+  gameOver.querySelector("h2").textContent="💥 GAME OVER";
+  gameOver.querySelector("p").textContent="Kamu menabrak rintangan!";
+  gameOver.style.display="none";
+
+  gameLoop();
+};
+</script>
+</body>
+</html>
